@@ -4,11 +4,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Audio Mesh Gradient</title>
+  <title>Live Mesh Gradient</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     * {
       box-sizing: border-box;
@@ -20,10 +17,10 @@
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background-color: #0b132b;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #020617;
       user-select: none;
       -webkit-user-select: none;
+      touch-action: none;
     }
 
     canvas#meshCanvas {
@@ -45,47 +42,27 @@
       mix-blend-mode: overlay;
       background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
     }
-
-    /* Ultra-minimalist prompt pill that completely vanishes once active */
-    #promptPill {
-      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #promptPill.hidden-pill {
-      opacity: 0;
-      transform: translate(-50%, 10px) scale(0.96);
-      pointer-events: none;
-    }
   </style>
 </head>
-<body class="cursor-pointer">
+<body class="cursor-crosshair">
   <!-- Full-screen organic mesh gradient canvas -->
   <canvas id="meshCanvas"></canvas>
 
   <!-- Subtle film-grain layer for organic texture and zero color banding -->
   <div class="film-grain"></div>
 
-  <!-- Minimal floating prompt that completely disappears once activated -->
-  <div
-    id="promptPill"
-    class="fixed bottom-8 left-1/2 -translate-x-1/2 z-10 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white/85 text-xs tracking-wide font-medium shadow-lg pointer-events-none flex items-center gap-2 text-center max-w-[92vw]"
-  >
-    <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-sky-400 animate-pulse"></span>
-    <span id="promptText">Click anywhere to capture device audio — check 'Share audio' in the prompt</span>
-  </div>
-
   <script>
     /**
-     * Full-Screen Device Output Audio-Reactive Live Mesh Gradient
-     * Captures system/tab audio output via getDisplayMedia (discarding video tracks)
-     * and smoothly shifts from deep/sky blues (silence) through violet/magenta and
-     * warm amber/coral to intense crimsons/reds (peak output volume).
+     * Full-Screen Touch & Pointer Reactive Live Mesh Gradient
+     * Vertical interaction (Y-axis) shifts the color spectrum smoothly from serene
+     * deep/sky blues at the bottom (0%) through violet/magenta and coral/amber to
+     * intense crimsons and reds at the top (100%).
+     * Horizontal interaction (X-axis) and touch coordinates subtly pull the focal
+     * gravity of the drifting mesh nodes toward the user's touch or click point.
      */
     (function () {
       const canvas = document.getElementById('meshCanvas');
       const ctx = canvas.getContext('2d', { alpha: false });
-      const promptPill = document.getElementById('promptPill');
-      const promptText = document.getElementById('promptText');
 
       // Responsive canvas sizing with devicePixelRatio capped for silky 60fps performance
       let width = window.innerWidth;
@@ -94,7 +71,6 @@
       function resizeCanvas() {
         width = window.innerWidth;
         height = window.innerHeight;
-        // Render at 0.75x - 1x resolution since mesh gradients are naturally ultra-soft
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
@@ -104,11 +80,10 @@
       window.addEventListener('resize', resizeCanvas);
       resizeCanvas();
 
-      // Multi-stop color palettes mapped across volume [0.0 -> 1.0]
-      // Each palette has: base background color + 5 organic node colors
+      // Multi-stop color palettes mapped across vertical level [0.0 (bottom) -> 1.0 (top)]
       const PALETTES = [
         {
-          // 0.00: Lowest Volume (Silence / Calm) - Deep & Sky Blues
+          // 0.00: Bottom - Deep & Sky Blues
           stop: 0.0,
           base: [2, 6, 23],         // #020617
           nodes: [
@@ -120,7 +95,7 @@
           ]
         },
         {
-          // 0.35: Low-to-Mid Volume - Indigo / Violet / Magenta
+          // 0.35: Lower-Mid - Indigo / Violet / Magenta
           stop: 0.35,
           base: [24, 15, 54],
           nodes: [
@@ -132,7 +107,7 @@
           ]
         },
         {
-          // 0.68: Mid-to-High Volume - Warm Coral / Orange / Amber
+          // 0.68: Upper-Mid - Warm Coral / Orange / Amber
           stop: 0.68,
           base: [52, 18, 12],
           nodes: [
@@ -144,7 +119,7 @@
           ]
         },
         {
-          // 1.00: Highest Volume (Peak) - Vibrant Crimson & Pure Red
+          // 1.00: Top - Vibrant Crimson & Pure Red
           stop: 1.0,
           base: [69, 10, 10],       // #450a0a
           nodes: [
@@ -157,7 +132,6 @@
         }
       ];
 
-      // Linear & RGB interpolation helpers
       function lerp(a, b, t) {
         return a + (b - a) * t;
       }
@@ -170,7 +144,6 @@
         ];
       }
 
-      // Sample interpolated palette for any normalized volume v in [0, 1]
       function getInterpolatedPalette(v) {
         const clamped = Math.max(0, Math.min(1, v));
         let lower = PALETTES[0];
@@ -185,7 +158,6 @@
         }
 
         const range = upper.stop - lower.stop || 1;
-        // Smoothstep curve for extra organic color transitions
         const rawT = (clamped - lower.stop) / range;
         const smoothT = rawT * rawT * (3 - 2 * rawT);
 
@@ -197,225 +169,154 @@
         return { base, nodes };
       }
 
-      // Organic drifting mesh nodes using coupled harmonic Lissajous orbits
+      // Organic drifting mesh nodes with individual focal gravity weights
       const meshNodes = [
-        { ax: 0.22, ay: 0.25, fx1: 0.21, fy1: 0.17, fx2: 0.09, fy2: 0.13, px: 0.0, py: 1.2, baseRadius: 0.62 },
-        { ax: 0.78, ay: 0.30, fx1: 0.16, fy1: 0.23, fx2: 0.11, fy2: 0.08, px: 2.1, py: 0.4, baseRadius: 0.65 },
-        { ax: 0.50, ay: 0.55, fx1: 0.19, fy1: 0.15, fx2: 0.07, fy2: 0.12, px: 4.0, py: 2.7, baseRadius: 0.68 },
-        { ax: 0.25, ay: 0.78, fx1: 0.14, fy1: 0.20, fx2: 0.10, fy2: 0.09, px: 1.5, py: 3.9, baseRadius: 0.60 },
-        { ax: 0.80, ay: 0.75, fx1: 0.18, fy1: 0.14, fx2: 0.08, fy2: 0.11, px: 3.3, py: 5.1, baseRadius: 0.64 }
+        { ax: 0.22, ay: 0.25, fx1: 0.21, fy1: 0.17, fx2: 0.09, fy2: 0.13, px: 0.0, py: 1.2, baseRadius: 0.62, pull: 0.18 },
+        { ax: 0.78, ay: 0.30, fx1: 0.16, fy1: 0.23, fx2: 0.11, fy2: 0.08, px: 2.1, py: 0.4, baseRadius: 0.65, pull: 0.22 },
+        { ax: 0.50, ay: 0.55, fx1: 0.19, fy1: 0.15, fx2: 0.07, fy2: 0.12, px: 4.0, py: 2.7, baseRadius: 0.68, pull: 0.34 },
+        { ax: 0.25, ay: 0.78, fx1: 0.14, fy1: 0.20, fx2: 0.10, fy2: 0.09, px: 1.5, py: 3.9, baseRadius: 0.60, pull: 0.16 },
+        { ax: 0.80, ay: 0.75, fx1: 0.18, fy1: 0.14, fx2: 0.08, fy2: 0.11, px: 3.3, py: 5.1, baseRadius: 0.64, pull: 0.20 }
       ];
 
-      // Audio & fallback state
-      let audioMode = 'idle'; // 'idle' | 'system' | 'fallback'
-      let audioCtx = null;
-      let analyser = null;
-      let timeData = null;
+      // Interaction state: starts at bottom-center calm blue (level = 0.0)
+      let targetLevel = 0.0;
+      let smoothedLevel = 0.0;
 
-      let smoothedVolume = 0.0;
-      let fallbackManualLevel = null; // Set when user moves mouse vertically or uses Up/Down keys in fallback mode
-      let fallbackManualTimeout = null;
+      let targetX = 0.5;
+      let targetY = 1.0;
+      let smoothedX = 0.5;
+      let smoothedY = 1.0;
+
+      let isPressing = false;
+      let targetGravity = 0.0;
+      let smoothedGravity = 0.0;
+
       let phaseTime = 0;
       let lastTimestamp = performance.now();
-      let promptHideTimeout = null;
 
-      // Capture device/system output audio via getDisplayMedia
-      async function enableAudio() {
-        if (audioMode === 'system') return;
+      // Update normalized coordinates from any mouse or touch position
+      function updateInteractionFromCoords(clientX, clientY) {
+        const normX = Math.max(0, Math.min(1, clientX / width));
+        const normY = Math.max(0, Math.min(1, clientY / height));
 
-        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-          enableFallbackMode('Browser security blocks silent system-volume reading without audio sharing · Demo active');
-          return;
-        }
-
-        try {
-          const stream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-            audio: {
-              echoCancellation: false,
-              noiseSuppression: false,
-              autoGainControl: false
-            }
-          });
-
-          // Immediately stop and discard video tracks so we only listen to device/system audio
-          stream.getVideoTracks().forEach((track) => {
-            track.stop();
-            stream.removeTrack(track);
-          });
-
-          const audioTracks = stream.getAudioTracks();
-          if (!audioTracks || audioTracks.length === 0) {
-            enableFallbackMode("No audio track shared — browser blocks silent system-volume reading · Demo active");
-            return;
-          }
-
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          audioCtx = new AudioContextClass();
-          if (audioCtx.state === 'suspended') {
-            await audioCtx.resume();
-          }
-
-          const source = audioCtx.createMediaStreamSource(stream);
-          analyser = audioCtx.createAnalyser();
-          analyser.fftSize = 1024;
-          analyser.smoothingTimeConstant = 0.82;
-          source.connect(analyser);
-
-          timeData = new Float32Array(analyser.fftSize);
-          audioMode = 'system';
-
-          // Listen for user stopping screen/audio share from browser bar
-          audioTracks[0].addEventListener('ended', () => {
-            enableFallbackMode('Device audio sharing ended · Demo wave active');
-          });
-
-          // Hide prompt pill completely so only the live mesh gradient remains
-          clearTimeout(promptHideTimeout);
-          promptPill.classList.add('hidden-pill');
-        } catch (err) {
-          // Graceful fallback if user cancels picker or platform doesn't support system audio capture
-          enableFallbackMode('Browser security blocks silent system-volume reading without audio sharing · Demo active');
-        }
+        targetX = normX;
+        targetY = normY;
+        // Invert Y so bottom of screen = 0.0 (deep blue) and top of screen = 1.0 (vibrant red)
+        targetLevel = 1 - normY;
       }
 
-      function enableFallbackMode(message) {
-        audioMode = 'fallback';
-        promptText.textContent = message || 'Browser security blocks silent system-volume reading without audio sharing · Demo active';
-        promptPill.classList.remove('hidden-pill');
+      // Mouse interaction: click, drag, and subtle hover tracking
+      window.addEventListener('mousedown', (e) => {
+        isPressing = true;
+        targetGravity = 1.0;
+        updateInteractionFromCoords(e.clientX, e.clientY);
+      });
 
-        clearTimeout(promptHideTimeout);
-        // Fade out toast after a brief moment so the screen remains pure gradient
-        promptHideTimeout = setTimeout(() => {
-          promptPill.classList.add('hidden-pill');
-        }, 4200);
-      }
-
-      // Click or tap anywhere to initialize device audio capture
-      window.addEventListener('pointerdown', () => {
-        if (audioMode === 'idle') {
-          enableAudio();
+      window.addEventListener('mousemove', (e) => {
+        if (isPressing) {
+          targetGravity = 1.0;
+          updateInteractionFromCoords(e.clientX, e.clientY);
+        } else {
+          // Gentle horizontal focal tracking on hover while keeping chosen vertical color level
+          targetX = Math.max(0, Math.min(1, e.clientX / width));
+          targetY = Math.max(0, Math.min(1, e.clientY / height));
+          targetGravity = 0.35;
         }
       });
 
-      // Keyboard shortcut (Space / Enter to start, ArrowUp/Down to test volume in fallback mode)
-      window.addEventListener('keydown', (e) => {
-        if (audioMode === 'idle') {
-          enableAudio();
-        }
-        if (audioMode === 'fallback') {
-          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-            const current = fallbackManualLevel !== null ? fallbackManualLevel : smoothedVolume;
-            const delta = e.key === 'ArrowUp' ? 0.12 : -0.12;
-            fallbackManualLevel = Math.max(0, Math.min(1, current + delta));
-            resetManualOverrideTimer();
-          }
-        }
+      window.addEventListener('mouseup', () => {
+        isPressing = false;
+        // Ease gravity pull gently after release while preserving the selected color level
+        targetGravity = 0.25;
       });
 
-      // Vertical mouse/touch movement lets users interactively test the full blue->red range in fallback mode
-      window.addEventListener('pointermove', (e) => {
-        if (audioMode === 'fallback') {
-          // Top of screen = 1.0 (loud red), bottom of screen = 0.0 (calm blue)
-          const normalizedY = 1 - Math.max(0, Math.min(1, e.clientY / window.innerHeight));
-          fallbackManualLevel = normalizedY;
-          resetManualOverrideTimer();
-        }
+      window.addEventListener('mouseleave', () => {
+        isPressing = false;
+        targetGravity = 0.0;
       });
 
-      function resetManualOverrideTimer() {
-        clearTimeout(fallbackManualTimeout);
-        fallbackManualTimeout = setTimeout(() => {
-          fallbackManualLevel = null; // Return to gentle ambient wave if pointer stops moving
-        }, 3000);
-      }
-
-      // Compute normalized volume [0, 1] from device/system audio RMS amplitude
-      function getSystemAudioVolume() {
-        if (!analyser || !timeData) return 0;
-        analyser.getFloatTimeDomainData(timeData);
-
-        let sumSquares = 0;
-        for (let i = 0; i < timeData.length; i++) {
-          const sample = timeData[i];
-          sumSquares += sample * sample;
+      // Touch interaction: touchstart, touchmove, touchend
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          isPressing = true;
+          targetGravity = 1.0;
+          updateInteractionFromCoords(e.touches[0].clientX, e.touches[0].clientY);
         }
-        const rms = Math.sqrt(sumSquares / timeData.length);
+      }, { passive: true });
 
-        // Noise floor gate & perceptual curve tuned for clean digital system/tab output audio
-        const noiseFloor = 0.004;
-        const maxRms = 0.25;
-        const normalized = Math.max(0, (rms - noiseFloor) / (maxRms - noiseFloor));
-        return Math.min(1, Math.pow(normalized, 0.72));
-      }
-
-      // Compute simulated volume wave when in idle or fallback mode
-      function getSimulatedVolume(t) {
-        if (audioMode === 'idle') {
-          // Gentle breathing stillness in the deep blue range [0.00 - 0.08]
-          return 0.03 + 0.03 * Math.sin(t * 0.6);
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          isPressing = true;
+          targetGravity = 1.0;
+          updateInteractionFromCoords(e.touches[0].clientX, e.touches[0].clientY);
         }
+      }, { passive: true });
 
-        if (fallbackManualLevel !== null) {
-          return fallbackManualLevel;
-        }
+      window.addEventListener('touchend', () => {
+        isPressing = false;
+        targetGravity = 0.2;
+      }, { passive: true });
 
-        // Organic multi-harmonic wave sweeping from quiet blue through midtones to loud crimson peaks
-        const slowWave = (Math.sin(t * 0.45) + 1) * 0.5;
-        const pulseWave = (Math.sin(t * 1.35 + 1.1) + 1) * 0.5;
-        const combined = slowWave * 0.72 + pulseWave * 0.28;
-        return Math.max(0, Math.min(1, Math.pow(combined, 1.15)));
-      }
+      window.addEventListener('touchcancel', () => {
+        isPressing = false;
+        targetGravity = 0.0;
+      }, { passive: true });
 
-      // Main animation loop
+      // Main 60fps render loop
       function render(now) {
         const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
         lastTimestamp = now;
 
-        // 1. Measure target volume
-        const targetVolume = audioMode === 'system'
-          ? getSystemAudioVolume()
-          : getSimulatedVolume(now / 1000);
+        // Smooth exponential interpolation for color level, pointer coordinates, and focal gravity
+        const levelAlpha = 1 - Math.exp(-7.5 * dt);
+        const posAlpha = 1 - Math.exp(-8.5 * dt);
+        const gravityAlpha = 1 - Math.exp(-5.0 * dt);
 
-        // 2. Asymmetric exponential smoothing: quick organic swell on loud peaks, fluid decay on quiet
-        const attackSpeed = 8.5;
-        const releaseSpeed = 3.2;
-        const smoothingRate = targetVolume > smoothedVolume ? attackSpeed : releaseSpeed;
-        const alpha = 1 - Math.exp(-smoothingRate * dt);
-        smoothedVolume += (targetVolume - smoothedVolume) * alpha;
+        smoothedLevel += (targetLevel - smoothedLevel) * levelAlpha;
+        smoothedX += (targetX - smoothedX) * posAlpha;
+        smoothedY += (targetY - smoothedY) * posAlpha;
+        smoothedGravity += (targetGravity - smoothedGravity) * gravityAlpha;
 
-        // 3. Advance organic drift phase faster when volume is louder
-        const driftSpeed = 0.45 + smoothedVolume * 1.85;
+        // Advance organic drift phase faster as level moves higher toward red
+        const driftSpeed = 0.42 + smoothedLevel * 1.65;
         phaseTime += dt * driftSpeed;
 
-        // 4. Interpolate active color palette based on smoothed volume
-        const palette = getInterpolatedPalette(smoothedVolume);
+        // Interpolate active color palette based on vertical touch/click position
+        const palette = getInterpolatedPalette(smoothedLevel);
 
-        // 5. Fill base canvas color & subtle saturation boost on high volume
+        // Fill base canvas color & subtle saturation boost toward high intensity
         ctx.save();
-        ctx.filter = `saturate(${100 + Math.round(smoothedVolume * 22)}%)`;
+        ctx.filter = `saturate(${100 + Math.round(smoothedLevel * 22)}%)`;
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = `rgb(${palette.base[0]}, ${palette.base[1]}, ${palette.base[2]})`;
         ctx.fillRect(0, 0, width, height);
 
-        // 6. Render overlapping radial mesh nodes
+        // Render overlapping radial mesh nodes pulled toward touch/click focal coordinates
         const maxDim = Math.max(width, height);
-        const bloomMultiplier = 1 + smoothedVolume * 0.24;
+        const bloomMultiplier = 1 + smoothedLevel * 0.22 + smoothedGravity * 0.06;
 
         for (let i = 0; i < meshNodes.length; i++) {
           const node = meshNodes[i];
           const color = palette.nodes[i];
 
           // Lissajous-style organic wandering coordinates
-          const offsetX =
-            Math.sin(phaseTime * node.fx1 + node.px) * 0.22 +
-            Math.cos(phaseTime * node.fx2 + node.py) * 0.10;
-          const offsetY =
-            Math.cos(phaseTime * node.fy1 + node.py) * 0.22 +
-            Math.sin(phaseTime * node.fy2 + node.px) * 0.10;
+          const driftX =
+            Math.sin(phaseTime * node.fx1 + node.px) * 0.20 +
+            Math.cos(phaseTime * node.fx2 + node.py) * 0.09;
+          const driftY =
+            Math.cos(phaseTime * node.fy1 + node.py) * 0.20 +
+            Math.sin(phaseTime * node.fy2 + node.px) * 0.09;
 
-          const cx = (node.ax + offsetX) * width;
-          const cy = (node.ay + offsetY) * height;
+          const naturalX = node.ax + driftX;
+          const naturalY = node.ay + driftY;
+
+          // Subtle focal gravity pull toward the user's touch/click point
+          const pullStrength = node.pull * smoothedGravity;
+          const finalNormX = lerp(naturalX, smoothedX, pullStrength);
+          const finalNormY = lerp(naturalY, smoothedY, pullStrength);
+
+          const cx = finalNormX * width;
+          const cy = finalNormY * height;
           const radius = maxDim * node.baseRadius * bloomMultiplier;
 
           const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
@@ -427,21 +328,21 @@
           ctx.fillRect(0, 0, width, height);
         }
 
-        // 7. Subtle luminous core bloom at higher volumes for extra vibrancy
-        if (smoothedVolume > 0.15) {
-          const coreAlpha = (smoothedVolume - 0.15) * 0.28;
-          const coreColor = palette.nodes[1];
-          const coreX = width * (0.5 + Math.sin(phaseTime * 0.3) * 0.12);
-          const coreY = height * (0.5 + Math.cos(phaseTime * 0.25) * 0.12);
+        // Luminous touch/focal core bloom that follows interaction coordinates
+        const coreStrength = Math.max(smoothedLevel * 0.26, smoothedGravity * 0.22);
+        if (coreStrength > 0.02) {
+          const coreColor = palette.nodes[2];
+          const coreX = lerp(width * (0.5 + Math.sin(phaseTime * 0.3) * 0.1), smoothedX * width, 0.65);
+          const coreY = lerp(height * (0.5 + Math.cos(phaseTime * 0.25) * 0.1), smoothedY * height, 0.65);
           const coreGrad = ctx.createRadialGradient(
             coreX,
             coreY,
             0,
             coreX,
             coreY,
-            maxDim * 0.75
+            maxDim * 0.72
           );
-          coreGrad.addColorStop(0, `rgba(${coreColor[0]}, ${coreColor[1]}, ${coreColor[2]}, ${coreAlpha})`);
+          coreGrad.addColorStop(0, `rgba(${coreColor[0]}, ${coreColor[1]}, ${coreColor[2]}, ${coreStrength})`);
           coreGrad.addColorStop(1, `rgba(${coreColor[0]}, ${coreColor[1]}, ${coreColor[2]}, 0)`);
 
           ctx.globalCompositeOperation = 'screen';
@@ -453,7 +354,6 @@
         requestAnimationFrame(render);
       }
 
-      // Start animation immediately on load
       requestAnimationFrame(render);
     })();
   </script>
